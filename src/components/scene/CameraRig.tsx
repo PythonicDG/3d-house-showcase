@@ -93,13 +93,22 @@ export function CameraRig({
 
       const arcTween = gsap.to(state, {
         t: 1,
-        duration,
+        duration: Math.max(duration, 1.35),
         ease: 'power3.inOut',
         onUpdate: () => {
           const t = state.t;
+          // Gentle cinematic drone arc: subtle radial pullback & elevation crest mid-flight
+          const crest = Math.sin(t * Math.PI);
           curTarget.lerpVectors(startTarget, endTarget, t);
-          curSph.radius = THREE.MathUtils.lerp(startSph.radius, endSph.radius, t);
-          curSph.phi = THREE.MathUtils.lerp(startSph.phi, endSph.phi, t);
+          curSph.radius =
+            THREE.MathUtils.lerp(startSph.radius, endSph.radius, t) + crest * Math.min(distDelta * 0.14, 3.2);
+          curSph.phi = Math.max(
+            0.14,
+            Math.min(
+              Math.PI / 2 - 0.05,
+              THREE.MathUtils.lerp(startSph.phi, endSph.phi, t) - crest * 0.075
+            )
+          );
           curSph.theta = startSph.theta + dTheta * t;
           curOffset.setFromSpherical(curSph);
           camera.position.copy(curTarget).add(curOffset);

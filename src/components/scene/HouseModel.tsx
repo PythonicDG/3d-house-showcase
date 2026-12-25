@@ -179,12 +179,37 @@ export function HouseModel({
     r.extLighting = scene.getObjectByName('EXT_Lighting_Fixtures');
     r.extLandscape = scene.getObjectByName('EXT_Landscape');
 
-    // Cap anisotropy to 4 for crisp oblique textures while staying fast on Intel UHD
-    const maxAniso = Math.min(gl.capabilities.getMaxAnisotropy(), 4);
+    // Cap anisotropy to 8 for razor-sharp oblique textures (tiles, wood grain, pavers, lawn)
+    const maxAniso = Math.min(gl.capabilities.getMaxAnisotropy(), 8);
 
     const seenMats = new Set<THREE.Material>();
+    const upgradedGlass = new Map<string, THREE.MeshPhysicalMaterial>();
     r.emissives = [];
     r.doors.clear();
+
+    const getPhysicalGlass = (src: THREE.Material) => {
+      if (upgradedGlass.has(src.name)) return upgradedGlass.get(src.name)!;
+      const isBalustrade = src.name === 'Mat_Glass_Balustrade';
+      const isShower = src.name === 'Mat_Int_ShowerGlass';
+      const color = isBalustrade ? '#cfe8ef' : isShower ? '#d6eef2' : '#94c5dc';
+      const phys = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: new THREE.Color(color),
+        transparent: true,
+        opacity: isBalustrade ? 0.28 : isShower ? 0.24 : 0.34,
+        depthWrite: false,
+        roughness: 0.03,
+        metalness: 0.08,
+        ior: 1.52,
+        reflectivity: 0.92,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02,
+        envMapIntensity: isBalustrade ? 2.1 : 2.35,
+        side: THREE.DoubleSide,
+      });
+      upgradedGlass.set(src.name, phys);
+      return phys;
+    };
 
     scene.traverse((obj) => {
       if (obj.name.endsWith('_Leaf')) {
@@ -199,10 +224,18 @@ export function HouseModel({
 
       if (!(obj instanceof THREE.Mesh)) return;
 
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      const isGlassOnly = mats.every((m) => GLASS_MAT_NAMES.has(m.name));
+      const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const isGlassOnly = origMats.every((m) => GLASS_MAT_NAMES.has(m.name));
       const isGround = obj.name === 'Ground_Plane';
 
+      // Upgrade architectural glass to crisp MeshPhysicalMaterial with Fresnel & clearcoat reflections
+      if (Array.isArray(obj.material)) {
+        obj.material = origMats.map((m) => (GLASS_MAT_NAMES.has(m.name) ? getPhysicalGlass(m) : m));
+      } else if (GLASS_MAT_NAMES.has(obj.material.name)) {
+        obj.material = getPhysicalGlass(obj.material);
+      }
+
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       obj.castShadow = !isGlassOnly && !isGround;
       obj.receiveShadow = !isGlassOnly;
 
@@ -218,12 +251,8 @@ export function HouseModel({
         if (m.roughnessMap) m.roughnessMap.anisotropy = maxAniso;
 
         if (GLASS_MAT_NAMES.has(m.name)) {
-          m.transparent = true;
-          m.depthWrite = false;
-          m.roughness = 0.05;
-          m.metalness = 0.22;
-          m.opacity = m.name === 'Mat_Glass_Balustrade' ? 0.28 : 0.34;
-          m.envMapIntensity = 2.15;
+          // Already configured via getPhysicalGlass
+          continue;
         } else if (m.name === 'Mat_Int_Curtain') {
           m.transparent = true;
           m.depthWrite = false;
@@ -233,34 +262,33 @@ export function HouseModel({
         } else if (m.name === 'Mat_Int_Mirror') {
           m.roughness = 0.02;
           m.metalness = 1.0;
-          m.envMapIntensity = 2.2;
+          m.envMapIntensity = 2.4;
         } else if (METAL_MAT_NAMES.has(m.name)) {
-          m.envMapIntensity = m.name === 'Mat_Brass' ? 1.8 : 1.35;
+          m.envMapIntensity = m.name === 'Mat_Brass' ? 1.95 : 1.45;
         } else if (POLISHED_STONE_MAT_NAMES.has(m.name)) {
-          m.envMapIntensity = m.name === 'Mat_Int_Marble' ? 1.45 : 1.18;
+          m.envMapIntensity = m.name === 'Mat_Int_Marble' ? 1.65 : m.name === 'Mat_Granite_Dark' ? 1.5 : 1.25;
           if (m.normalMap) {
             m.normalScale.set(0.65, 0.65);
           }
         } else if (TIMBER_MAT_NAMES.has(m.name)) {
-          m.envMapIntensity = 0.95;
+          m.envMapIntensity = 1.12;
           if (m.normalMap) {
-            m.normalScale.set(0.75, 0.75);
+            m.normalScale.set(0.82, 0.82);
           }
         } else if (MATTE_ARCH_MAT_NAMES.has(m.name)) {
           // Keep plaster, charcoal, concrete & lawn velvety and rich — never plastic
-          m.envMapIntensity = m.name === 'Mat_Modern_Charcoal' ? 0.72 : 0.56;
+          m.envMapIntensity = m.name === 'Mat_Modern_Charcoal' ? 0.82 : m.name === 'Mat_Ground' ? 0.48 : 0.62;
           if (m.normalMap) {
-            m.normalScale.set(
-              m.name === 'Mat_Wall_Interior' ? 0.45 : 0.8,
-              m.name === 'Mat_Wall_Interior' ? 0.45 : 0.8
-            );
+            const ns = m.name === 'Mat_Wall_Interior' ? 0.42 : m.name === 'Mat_Ground' ? 1.0 : 0.82;
+            m.normalScale.set(ns, ns);
           }
-        } else if (m.name.startsWith('Mat_Foliage')) {
-          m.roughness = 0.72;
-          m.envMapIntensity = 0.55;
+        } else if (m.name.startsWith('Mat_Foliage') || m.name === 'Mat_Flower_White') {
+          m.side = THREE.DoubleSide;
+          m.roughness = 0.58;
+          m.envMapIntensity = 0.68;
         } else {
           // Soft fabrics, rugs, pillows, artwork
-          m.envMapIntensity = 0.62;
+          m.envMapIntensity = 0.68;
         }
 
         // Register emissive fixtures so Night mode warmly illuminates them

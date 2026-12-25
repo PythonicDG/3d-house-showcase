@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
+import { ContactShadows, Environment } from '@react-three/drei';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { FloorMode, LightingMode } from '@/types/showcase';
@@ -78,27 +78,27 @@ const GROUND_FRAG = /* glsl */ `
   varying vec3 vWorldPos;
   void main() {
     float dist = length(vWorldPos.xz - vec2(4.5, -4.0));
-    float fade = smoothstep(14.0, 58.0, dist);
+    float fade = smoothstep(10.5, 52.0, dist);
     vec3 col = mix(uInnerColor, uOuterColor, fade);
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
 const DAY_PALETTE = {
-  top: new THREE.Color('#4d83ba'),
-  mid: new THREE.Color('#8eb4d8'),
-  horizon: new THREE.Color('#efe9de'),
-  bottom: new THREE.Color('#ded9cf'),
-  sunColor: new THREE.Color('#ffe9c2'),
-  fog: new THREE.Color('#ebe5da'),
-  key: new THREE.Color('#fff2dc'),
-  fill: new THREE.Color('#c8ddf5'),
-  rim: new THREE.Color('#fff0d6'),
-  hemiSky: new THREE.Color('#d2e6f9'),
-  hemiGround: new THREE.Color('#9f917c'),
-  groundInner: new THREE.Color('#cfc9be'),
-  groundOuter: new THREE.Color('#ebe5da'),
-  sunDir: new THREE.Vector3(24, 19, 14).normalize(),
+  top: new THREE.Color('#3b73b5'),
+  mid: new THREE.Color('#80addb'),
+  horizon: new THREE.Color('#ebe4d6'),
+  bottom: new THREE.Color('#d2cec2'),
+  sunColor: new THREE.Color('#ffe5b4'),
+  fog: new THREE.Color('#e6dfd2'),
+  key: new THREE.Color('#ffeed0'),
+  fill: new THREE.Color('#bfd8f5'),
+  rim: new THREE.Color('#ffebd0'),
+  hemiSky: new THREE.Color('#cbe2fa'),
+  hemiGround: new THREE.Color('#7a7d65'),
+  groundInner: new THREE.Color('#4a6637'),
+  groundOuter: new THREE.Color('#e6dfd2'),
+  sunDir: new THREE.Vector3(24, 20, 17).normalize(),
 };
 
 const NIGHT_PALETTE = {
@@ -171,31 +171,32 @@ const PRACTICAL_LIGHTS: Array<{
   pos: [number, number, number];
   color: string;
   intensity: number;
+  dayIntensity?: number;
   distance: number;
 }> = [
   // Porch entry warm wash
-  { pos: [5.0, 3.2, 3.0], color: '#ffcb85', intensity: 16, distance: 11 },
+  { pos: [5.0, 3.2, 3.0], color: '#ffcb85', intensity: 18, dayIntensity: 2.2, distance: 11 },
   // Entry bollards
-  { pos: [4.0, 0.9, 6.2], color: '#ffd18f', intensity: 6, distance: 7 },
-  { pos: [6.0, 0.9, 6.2], color: '#ffd18f', intensity: 6, distance: 7 },
+  { pos: [4.0, 0.9, 6.2], color: '#ffd18f', intensity: 7, dayIntensity: 0, distance: 7 },
+  { pos: [6.0, 0.9, 6.2], color: '#ffd18f', intensity: 7, dayIntensity: 0, distance: 7 },
   // Drawing room & Puja
-  { pos: [6.7, 2.7, -0.3], color: '#ffce8a', intensity: 13, distance: 9 },
+  { pos: [6.7, 2.7, -0.3], color: '#ffdfb0', intensity: 15, dayIntensity: 6.5, distance: 10 },
   // Living & Dining pendants
-  { pos: [5.6, 2.75, -5.2], color: '#ffd49b', intensity: 16, distance: 11 },
+  { pos: [5.6, 2.75, -5.2], color: '#ffe3bc', intensity: 18, dayIntensity: 7.5, distance: 12 },
   // Kitchen
-  { pos: [2.3, 2.8, -0.8], color: '#ffe3b8', intensity: 10, distance: 8 },
+  { pos: [2.3, 2.8, -0.8], color: '#fff0d4', intensity: 12, dayIntensity: 5.5, distance: 9 },
   // Ground bedroom
-  { pos: [2.3, 2.65, -9.0], color: '#ffcb8a', intensity: 9, distance: 8 },
+  { pos: [2.3, 2.65, -9.0], color: '#ffe0b4', intensity: 11, dayIntensity: 4.5, distance: 9 },
   // First floor master suite
-  { pos: [6.6, 5.95, -0.8], color: '#ffcd8e', intensity: 14, distance: 10 },
+  { pos: [6.6, 5.95, -0.8], color: '#ffe0b5', intensity: 15, dayIntensity: 5.0, distance: 10 },
   // First floor garden bedroom
-  { pos: [2.3, 5.85, -8.7], color: '#ffcb8a', intensity: 10, distance: 8 },
+  { pos: [2.3, 5.85, -8.7], color: '#ffe0b4', intensity: 11, dayIntensity: 4.0, distance: 9 },
   // First floor gallery & balcony wash
-  { pos: [7.0, 5.95, -4.9], color: '#ffd49e', intensity: 12, distance: 9 },
-  { pos: [4.8, 5.5, 2.5], color: '#ffc780', intensity: 11, distance: 9 },
+  { pos: [7.0, 5.95, -4.9], color: '#ffe4be', intensity: 13, dayIntensity: 4.5, distance: 9 },
+  { pos: [4.8, 5.5, 2.5], color: '#ffc780', intensity: 12, dayIntensity: 0, distance: 9 },
   // Terrace lounge & stair tower lantern
-  { pos: [6.0, 8.6, -5.2], color: '#ffce8e', intensity: 14, distance: 11 },
-  { pos: [1.3, 8.9, -5.2], color: '#ffd49c', intensity: 11, distance: 9 },
+  { pos: [6.0, 8.6, -5.2], color: '#ffce8e', intensity: 15, dayIntensity: 0, distance: 11 },
+  { pos: [1.3, 8.9, -5.2], color: '#ffd49c', intensity: 12, dayIntensity: 0, distance: 9 },
 ];
 
 export function SceneEnvironment({
@@ -300,53 +301,57 @@ export function SceneEnvironment({
     }
 
     // Subtle tone-mapping exposure adaptation for crisp highlights & open shadows
-    gl.toneMappingExposure = THREE.MathUtils.lerp(1.04, 1.14, t);
+    gl.toneMappingExposure = THREE.MathUtils.lerp(1.06, 1.18, t);
 
     // Key sun/moon light
     if (keyLightRef.current) {
       keyLightRef.current.color.copy(DAY_PALETTE.key).lerp(NIGHT_PALETTE.key, t);
-      keyLightRef.current.intensity = THREE.MathUtils.lerp(2.55, 0.68, t);
+      keyLightRef.current.intensity = THREE.MathUtils.lerp(2.75, 0.72, t);
       sunDirScratch.current.copy(DAY_PALETTE.sunDir).lerp(NIGHT_PALETTE.sunDir, t).normalize();
       keyLightRef.current.position.set(
-        4.5 + sunDirScratch.current.x * 34,
-        Math.max(12, sunDirScratch.current.y * 34),
-        -4.0 + sunDirScratch.current.z * 34
+        4.5 + sunDirScratch.current.x * 36,
+        Math.max(12, sunDirScratch.current.y * 36),
+        -4.0 + sunDirScratch.current.z * 36
       );
     }
     // Cool sky counter-fill
     if (fillLightRef.current) {
       fillLightRef.current.color.copy(DAY_PALETTE.fill).lerp(NIGHT_PALETTE.fill, t);
-      fillLightRef.current.intensity = THREE.MathUtils.lerp(0.72, 0.28, t);
+      fillLightRef.current.intensity = THREE.MathUtils.lerp(0.75, 0.30, t);
     }
     // Subtle grazing rim light separating white stucco edges against the sky
     if (rimLightRef.current) {
       rimLightRef.current.color.copy(DAY_PALETTE.rim).lerp(NIGHT_PALETTE.rim, t);
-      rimLightRef.current.intensity = THREE.MathUtils.lerp(0.42, 0.35, t);
+      rimLightRef.current.intensity = THREE.MathUtils.lerp(0.45, 0.38, t);
     }
     // Hemisphere sky-to-ground bounce
     if (hemiLightRef.current) {
       hemiLightRef.current.color.copy(DAY_PALETTE.hemiSky).lerp(NIGHT_PALETTE.hemiSky, t);
       hemiLightRef.current.groundColor.copy(DAY_PALETTE.hemiGround).lerp(NIGHT_PALETTE.hemiGround, t);
-      hemiLightRef.current.intensity = THREE.MathUtils.lerp(0.82, 0.24, t);
+      hemiLightRef.current.intensity = THREE.MathUtils.lerp(0.88, 0.26, t);
     }
 
-    // Fade practical architectural lights in smoothly at twilight/night
+    // Fade practical architectural lights smoothly between soft airy Day fill and warm Night glow
     for (let i = 0; i < PRACTICAL_LIGHTS.length; i++) {
       const l = practicalRefs.current[i];
       if (l) {
-        l.intensity = PRACTICAL_LIGHTS[i].intensity * t;
-        l.visible = t > 0.02;
+        const pl = PRACTICAL_LIGHTS[i];
+        const dayI = pl.dayIntensity ?? 0;
+        const val = THREE.MathUtils.lerp(dayI, pl.intensity, t);
+        l.intensity = val;
+        l.visible = val > 0.05;
       }
     }
   });
 
   const isNight = lightingMode === 'night';
   const showInteriorAO = floorMode === 'ground' || floorMode === 'first' || exploded;
+  const showTerraceAO = floorMode === 'terrace' || exploded;
 
   return (
     <>
-      <color attach="background" args={[isNight ? '#213457' : '#efe9de']} />
-      <fog ref={fogRef} attach="fog" args={['#ebe5da', 44, 122]} />
+      <color attach="background" args={[isNight ? '#213457' : '#ebe4d6']} />
+      <fog ref={fogRef} attach="fog" args={['#e6dfd2', 46, 128]} />
 
       {/* Atmospheric sky dome with solar/lunar scattering glow */}
       <mesh material={skyMaterial} position={[4.5, 0, -4.0]} frustumCulled={false}>
@@ -354,72 +359,29 @@ export function SceneEnvironment({
       </mesh>
       <NightStars factor={nightFactor} />
 
-      {/* Procedural IBL environment (rich multi-panel lighting, zero external HDRI fetch) */}
-      <Environment resolution={256} frames={1} environmentIntensity={isNight ? 0.25 : 0.78}>
-        {/* Warm primary solar specular panel */}
-        <Lightformer
-          form="rect"
-          intensity={isNight ? 0.5 : 2.3}
-          color={isNight ? '#6889c4' : '#fff4e0'}
-          scale={[26, 12, 1]}
-          position={[20, 14, 16]}
-          target={[0, 0, 0]}
-        />
-        {/* Crisp zenith sky ring */}
-        <Lightformer
-          form="ring"
-          intensity={isNight ? 0.28 : 1.35}
-          color={isNight ? '#203663' : '#b8d7f5'}
-          scale={28}
-          position={[0, 22, 0]}
-          rotation={[Math.PI / 2, 0, 0]}
-        />
-        {/* Soft horizon architectural reflection strip */}
-        <Lightformer
-          form="rect"
-          intensity={isNight ? 0.2 : 0.9}
-          color={isNight ? '#2a3d61' : '#f2ede4'}
-          scale={[42, 6, 1]}
-          position={[0, 3, -24]}
-          target={[0, 0, 0]}
-        />
-        {/* Cool shadow-side fill */}
-        <Lightformer
-          form="rect"
-          intensity={isNight ? 0.2 : 0.85}
-          color={isNight ? '#2f456e' : '#cfe0f5'}
-          scale={[26, 10, 1]}
-          position={[-18, 9, -10]}
-          target={[0, 0, 0]}
-        />
-        {/* Warm ground bounce */}
-        <Lightformer
-          form="rect"
-          intensity={isNight ? 0.08 : 0.48}
-          color="#a8977e"
-          scale={[46, 46, 1]}
-          position={[0, -6, 0]}
-          rotation={[-Math.PI / 2, 0, 0]}
-        />
-      </Environment>
+      {/* Local HDRI Environment Lighting (self-hosted, zero external fetch, zero cost!) */}
+      <Environment
+        files={isNight ? '/env/night_bluehour.hdr' : '/env/day_architectural.hdr'}
+        environmentIntensity={isNight ? 0.55 : 0.92}
+      />
 
-      {/* Primary Sun / Moon directional light — tightly fitted soft shadow frustum for Intel UHD */}
+      {/* Primary Sun / Moon directional light — soft architectural shadows across trees & louvers */}
       <directionalLight
         ref={keyLightRef}
-        position={[24, 24, 16]}
-        intensity={2.55}
-        color="#fff2dc"
+        position={[26, 24, 18]}
+        intensity={2.75}
+        color="#ffeed0"
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-15.5}
-        shadow-camera-right={15.5}
-        shadow-camera-top={15.5}
-        shadow-camera-bottom={-15.5}
+        shadow-camera-left={-18.5}
+        shadow-camera-right={18.5}
+        shadow-camera-top={18.5}
+        shadow-camera-bottom={-18.5}
         shadow-camera-near={6}
-        shadow-camera-far={68}
-        shadow-bias={-0.00025}
-        shadow-normalBias={0.025}
-        shadow-radius={4}
+        shadow-camera-far={76}
+        shadow-bias={-0.00022}
+        shadow-normalBias={0.022}
+        shadow-radius={3.5}
       />
 
       {/* Cool sky counter-fill */}
@@ -462,30 +424,44 @@ export function SceneEnvironment({
 
       {/*
         Zero-per-frame-cost Ambient Occlusion via one-shot baked ContactShadows!
-        Softly grounds the entire bungalow, porch, planters, bollards & trees onto the plot.
+        Softly grounds the entire bungalow, porch, planters, bollards, hedges & trees onto the plot.
       */}
       <ContactShadows
         position={[4.5, 0.008, -4.0]}
-        opacity={isNight ? 0.52 : 0.34}
-        scale={32}
-        blur={2.1}
-        far={11}
+        opacity={isNight ? 0.56 : 0.42}
+        scale={36}
+        blur={2.0}
+        far={12}
         resolution={512}
         frames={1}
-        color={isNight ? '#070b14' : '#2d2922'}
+        color={isNight ? '#060a12' : '#24221b'}
       />
 
       {/* One-shot Ground Floor interior ambient occlusion revealed cleanly in cutaways/exploded view */}
       {showInteriorAO && (
         <ContactShadows
           position={[4.5, 0.608, -4.0]}
-          opacity={isNight ? 0.42 : 0.28}
+          opacity={isNight ? 0.45 : 0.34}
           scale={18}
-          blur={1.8}
+          blur={1.7}
           far={4.2}
           resolution={256}
           frames={1}
-          color={isNight ? '#090c14' : '#3a332b'}
+          color={isNight ? '#090c14' : '#322b23'}
+        />
+      )}
+
+      {/* One-shot Terrace-level ambient occlusion for rooftop lounge & stair tower */}
+      {showTerraceAO && (
+        <ContactShadows
+          position={[4.5, 7.04, -5.0]}
+          opacity={isNight ? 0.40 : 0.28}
+          scale={16}
+          blur={1.9}
+          far={3.8}
+          resolution={256}
+          frames={1}
+          color={isNight ? '#070a10' : '#2f2922'}
         />
       )}
 
